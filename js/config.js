@@ -114,6 +114,14 @@ const GAME_CONFIG = {
     cleanupBehindDist: 22.0,    // カメラ後方のプール回収距離
     safeStartDist: 45.0,        // 開始直後の障害物なし安全距離
   },
+
+  // --- X（Twitter）シェア設定 ---
+  share: {
+    // 短縮リンク（例: 'https://x.gd/xxxxx' や 'https://bit.ly/xxxxx'）を設定すると、
+    // Xシェア時のURLがこの短縮リンクに置き換わります。
+    // 空文字 '' の場合は、Web公開時（GitHub Pages等）のページURLが自動で使用されます。
+    shortUrl: 'https://x.gd/O985z',
+  },
 };
 
 /**

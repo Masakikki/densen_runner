@@ -1435,14 +1435,22 @@ class DensenRunnerGame {
       `#電線ランナー #ブラウザゲーム`;
 
     let intentUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
-    // Web公開時（http/https）はプレイURLも自動付与
-    if (
+
+    // 短縮リンクが設定されていれば優先使用し、未設定時はWeb公開URLを自動付与
+    const customShortUrl = (GAME_CONFIG.share && GAME_CONFIG.share.shortUrl || '').trim();
+    let shareUrl = '';
+    if (customShortUrl) {
+      shareUrl = customShortUrl;
+    } else if (
       window.location.protocol === 'https:' ||
       (window.location.protocol === 'http:' &&
         !window.location.hostname.includes('localhost') &&
         window.location.hostname !== '127.0.0.1')
     ) {
-      const shareUrl = window.location.href.split('?')[0];
+      shareUrl = window.location.href.split('?')[0];
+    }
+
+    if (shareUrl) {
       intentUrl += `&url=${encodeURIComponent(shareUrl)}`;
     }
 
