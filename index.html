@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <title>電線ランナー | DENSEN RUNNER</title>
+  <meta
+    name="description"
+    content="夕暮れの電線にフックを引っ掛けて爆速滑走！ジャンプ・乗り換え・サンダーブーストで駆け抜ける3Dアクションランナーゲーム"
+  />
+  <link rel="stylesheet" href="./style.css" />
+
+  <!-- Three.js CDN (ローカルの file:// 直開きでも GitHub Pages でも動作) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+</head>
+<body>
+  <!-- 3D WebGL キャンバス領域 -->
+  <div id="canvas-container"></div>
+
+  <!-- サンダーブースト時の集中線エフェクト -->
+  <div id="speed-lines"></div>
+
+  <!-- プレイ中 HUD（タイトル画面・リザルト画面中は hidden で非表示） -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="stat-group">
+        <div class="stat-box">
+          <span class="stat-label">DISTANCE</span>
+          <span id="distance-val" class="stat-value">0m</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">SCORE</span>
+          <span id="score-val" class="stat-value accent">0</span>
+        </div>
+        <div id="combo-badge" class="combo-badge hidden">
+          <span id="combo-val">2</span> JUST!
+        </div>
+      </div>
+
+      <button id="mute-btn" class="mute-btn" type="button" aria-label="サウンド切替">
+        🔊 ON
+      </button>
+    </div>
+
+    <!-- エリア到達演出（700m到達時の NIGHT CITY フェード表示：画面上部で視界を遮らない） -->
+    <div id="area-banner" class="area-banner hidden">
+      <span class="area-banner-line"></span>
+      <span id="area-banner-text" class="area-banner-text">NIGHT CITY</span>
+      <span class="area-banner-line"></span>
+    </div>
+
+    <!-- JUST! / SMASH! フローティング演出レイヤー -->
+    <div id="popup-layer" class="popup-layer"></div>
+
+    <!-- 画面下部：充電ゲージ ＆ サンダーブースト発動ボタン -->
+    <div class="hud-bottom">
+      <div id="charge-container" class="charge-container">
+        <div class="charge-header">
+          <span id="charge-title" class="charge-title">CHARGE</span>
+          <span id="charge-percent" class="charge-percent">0%</span>
+        </div>
+        <div class="charge-bar-track">
+          <div id="charge-bar-fill" class="charge-bar-fill"></div>
+        </div>
+      </div>
+
+      <button id="boost-btn" class="boost-btn" type="button">
+        <span class="boost-btn-main">⚡ THUNDER BOOST</span>
+        <span id="boost-btn-sub" class="boost-btn-sub">CHARGING... 0%</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- タイトル画面（背景の3D夕暮れシーンを活かす上下配置レイアウト） -->
+  <div id="start-overlay" class="title-screen">
+    <header class="title-header">
+      <div class="title-eyebrow">⚡ 3D WIRE HOOK ACTION ⚡</div>
+      <h1 class="title-logo">電線ランナー</h1>
+      <p class="title-tagline">夕暮れの架線を駆け抜けろ。火花散るハイスピード滑走アクション</p>
+    </header>
+
+    <footer class="title-footer">
+      <div class="title-guide">
+        <p class="guide-line">
+          <span class="guide-badge">PC</span>
+          <span><code>←/→</code> 乗り換え / <code>Space</code> ジャンプ / <code>↓</code> 急降下 / <code>Shift</code> ブースト</span>
+        </p>
+        <p class="guide-line">
+          <span class="guide-badge">スマホ</span>
+          <span>上下左右スワイプで移動 / 画面タップでブースト</span>
+        </p>
+      </div>
+
+      <button id="start-btn" class="start-cta-btn" type="button">
+        [ START ]
+      </button>
+      <div class="start-subhint">TAP SCREEN or PRESS SPACE</div>
+    </footer>
+  </div>
+
+  <!-- リザルト画面（称号カード ＋ ワンタップ / Enter / Space で即再スタート） -->
+  <div id="gameover-overlay" class="overlay hidden">
+    <div class="panel result-panel">
+      <div class="gameover-badge">RESULT</div>
+
+      <!-- 獲得した【称号】＆一言メッセージカード -->
+      <div class="title-award-card">
+        <span class="award-label">獲得称号</span>
+        <div id="res-title-text" class="award-title">【夕焼けの電線ランナー】</div>
+        <p id="res-message-text" class="award-message">
+          夕暮れの電線を200m爆走しました！
+        </p>
+      </div>
+
+      <!-- スコア・距離・最大コンボ表示 -->
+      <div class="result-grid">
+        <div class="result-item">
+          <span class="res-label">走行距離</span>
+          <span id="res-distance" class="res-val">0m</span>
+        </div>
+        <div class="result-item">
+          <span class="res-label">スコア</span>
+          <span id="res-score" class="res-val highlight">0pt</span>
+        </div>
+        <div class="result-item">
+          <span class="res-label">最大コンボ</span>
+          <span id="res-combo" class="res-val combo">0 JUST!</span>
+        </div>
+        <div class="result-item">
+          <span class="res-label">ベストスコア</span>
+          <span id="res-best" class="res-val">0pt</span>
+        </div>
+      </div>
+
+      <div class="result-actions">
+        <button id="retry-btn" class="primary-btn" type="button">
+          [ もう一度走る ]
+        </button>
+        <button id="share-x-btn" class="share-btn" type="button">
+          𝕏 称号とスコアをシェアする
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./js/config.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/player.js"></script>
+  <script src="./js/world.js"></script>
+  <script src="./js/game.js"></script>
+</body>
+</html>
