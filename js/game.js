@@ -58,6 +58,7 @@ class DensenRunnerGame {
     // サンダーブースト管理
     this.isBoosting = false;
     this.boostTimer = 0;
+    this.boostWarnCooldown = 0;
 
     // カメラシェイク＆高圧線見下ろしカメラ補間状態
     this.shakeIntensity = 0;
@@ -78,6 +79,8 @@ class DensenRunnerGame {
       isOverheating: false,
       chargePercent: 0,
       isBoosting: false,
+      isBoostEnding: false,
+      boostTimeLeft: 0,
     };
     this._slideSparkArg = {
       x: 0,
@@ -103,6 +106,7 @@ class DensenRunnerGame {
       onHv: null,
       overheatWarn: null,
       boosting: null,
+      boostEnding: null,
       ready: null,
     };
 
@@ -424,6 +428,7 @@ class DensenRunnerGame {
     this.overheatBeepCooldown = 0;
     this.isBoosting = false;
     this.boostTimer = 0;
+    this.boostWarnCooldown = 0;
     this.shakeIntensity = 0;
     this.upperCamBlend = 0;
     this.smoothLookY = GAME_CONFIG.lanes.lowerWireY - 0.45;
@@ -435,11 +440,13 @@ class DensenRunnerGame {
 
     this.sparks.clear();
     this.world.reset();
-    this.dom.speedLines.classList.remove('active');
+    this.dom.speedLines.classList.remove('active', 'ending');
     this.dom.areaBanner.classList.add('hidden');
-    this.dom.chargeContainer.classList.remove('high-voltage', 'overheat-warn');
+    this.dom.chargeContainer.classList.remove('high-voltage', 'overheat-warn', 'boost-ending');
+    this.dom.boostBtn.classList.remove('boost-ending');
     this._hudCache.onHv = false;
     this._hudCache.overheatWarn = false;
+    this._hudCache.boostEnding = false;
     this.dom.popupLayer.innerHTML = '';
     this._updateHud();
   }
@@ -537,6 +544,7 @@ class DensenRunnerGame {
     this.wasChargeFull = false;
     this.isBoosting = true;
     this.boostTimer = GAME_CONFIG.charge.boostDuration;
+    this.boostWarnCooldown = 0;
     this.highVoltageHeatTimer = 0;
 
     // 落下中でも電線高さへ電撃復帰
@@ -548,6 +556,7 @@ class DensenRunnerGame {
     }
 
     this.shakeIntensity = 0.48;
+    this.dom.speedLines.classList.remove('ending');
     this.dom.speedLines.classList.add('active');
     this.sound.playThunderBoost();
     this._spawnPopup('⚡ THUNDER BOOST!! ⚡', 'boost');
@@ -703,6 +712,8 @@ class DensenRunnerGame {
       pa.isOverheating = false;
       pa.chargePercent = 75;
       pa.isBoosting = false;
+      pa.isBoostEnding = false;
+      pa.boostTimeLeft = 0;
       this.player.update(pa);
 
       this._updateTitleCamera(dt);
@@ -766,9 +777,21 @@ class DensenRunnerGame {
       if (this.boostTimer <= 0) {
         this.isBoosting = false;
         this.boostTimer = 0;
-        this.dom.speedLines.classList.remove('active');
+        this.boostWarnCooldown = 0;
+        this.dom.speedLines.classList.remove('active', 'ending');
+      } else if (this.boostTimer <= GAME_CONFIG.charge.boostWarnTime) {
+        // 終了2秒前警告：控えめな予告音を鳴らす（残り1秒未満はテンポアップ）
+        this.boostWarnCooldown -= dt;
+        if (this.boostWarnCooldown <= 0) {
+          const isUrgent = this.boostTimer <= 1.0;
+          this.sound.playBoostEndingTick(isUrgent);
+          this.boostWarnCooldown = isUrgent ? 0.28 : 0.48;
+        }
       }
     }
+
+    const isBoostEnding =
+      this.isBoosting && this.boostTimer <= GAME_CONFIG.charge.boostWarnTime;
 
     const targetSpeed = this.isBoosting
       ? baseTargetSpeed * GAME_CONFIG.speed.boostMultiplier
@@ -1086,6 +1109,8 @@ class DensenRunnerGame {
     pa.isOverheating = isOverheating;
     pa.chargePercent = this.charge;
     pa.isBoosting = this.isBoosting;
+    pa.isBoostEnding = isBoostEnding;
+    pa.boostTimeLeft = this.boostTimer;
     this.player.update(pa);
 
     this.sparks.update(dt);
@@ -1244,6 +1269,8 @@ class DensenRunnerGame {
     let targetBarPctInt;
     let targetSubText;
     const isBoosting = this.isBoosting;
+    const isBoostEnding =
+      isBoosting && this.boostTimer <= GAME_CONFIG.charge.boostWarnTime;
     const isReady = !isBoosting && chargeInt >= 100;
 
     if (isBoosting) {
@@ -1251,9 +1278,16 @@ class DensenRunnerGame {
         0,
         Math.round((this.boostTimer / GAME_CONFIG.charge.boostDuration) * 100)
       );
-      targetTitle = '⚡ THUNDER BOOST';
-      targetPercentText = 'BOOST!!';
-      targetSubText = '無敵超加速中！障害物を吹き飛ばせ！';
+      if (isBoostEnding) {
+        const remainSec = Math.max(0.1, this.boostTimer).toFixed(1);
+        targetTitle = '⚠ BOOST ENDING';
+        targetPercentText = `${remainSec}s`;
+        targetSubText = 'まもなく無敵終了！前方の障害物に注意';
+      } else {
+        targetTitle = '⚡ THUNDER BOOST';
+        targetPercentText = 'BOOST!!';
+        targetSubText = '無敵超加速中！障害物を吹き飛ばせ！';
+      }
     } else {
       targetBarPctInt = chargeInt;
       targetPercentText = `${chargeInt}%`;
@@ -1273,6 +1307,12 @@ class DensenRunnerGame {
       c.boosting = isBoosting;
       this.dom.chargeContainer.classList.toggle('boosting', isBoosting);
       this.dom.boostBtn.classList.toggle('boosting', isBoosting);
+    }
+    if (isBoostEnding !== c.boostEnding) {
+      c.boostEnding = isBoostEnding;
+      this.dom.chargeContainer.classList.toggle('boost-ending', isBoostEnding);
+      this.dom.boostBtn.classList.toggle('boost-ending', isBoostEnding);
+      this.dom.speedLines.classList.toggle('ending', isBoostEnding);
     }
     if (isReady !== c.ready) {
       c.ready = isReady;
@@ -1380,8 +1420,10 @@ class DensenRunnerGame {
     this.gameOverTimestamp = performance.now();
     this.deathReason = deathReason;
 
-    this.dom.speedLines.classList.remove('active');
-    this.dom.chargeContainer.classList.remove('high-voltage', 'overheat-warn');
+    this.dom.speedLines.classList.remove('active', 'ending');
+    this.dom.chargeContainer.classList.remove('high-voltage', 'overheat-warn', 'boost-ending');
+    this.dom.boostBtn.classList.remove('boost-ending');
+    this._hudCache.boostEnding = false;
     this.dom.hud.classList.add('hidden');
 
     this.shakeIntensity = 0.65;

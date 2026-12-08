@@ -76,6 +76,7 @@ const GAME_CONFIG = {
     justDodgeBonus: 20.0,       // ジャスト回避 (ギリギリ乗り換え/ジャンプ) ボーナス (%)
     justDodgeWindowDist: 8.5,   // 障害物・断線の何m手前以内で回避すると「JUST!」になるか
     boostDuration: 4.0,         // サンダーブースト持続時間 (秒)
+    boostWarnTime: 2.0,         // ブースト終了前の警告開始タイミング (残り秒数)
     overheatDischarge: 25.0,    // 高圧電線オーバーヒート時の放電ペナルティ (%)
   },
 

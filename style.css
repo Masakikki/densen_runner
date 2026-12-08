@@ -67,12 +67,34 @@ body {
   animation: boostPulse 0.14s infinite alternate;
 }
 
+/* ブースト終了2秒前：中央は完全透明のまま、画面最外周だけを淡いアンバーで穏やかに点滅 */
+#speed-lines.active.ending {
+  background: radial-gradient(
+    circle at 50% 50%,
+    transparent 58%,
+    rgba(255, 168, 43, 0.16) 86%,
+    rgba(255, 118, 43, 0.38) 100%
+  );
+  animation: boostEndingEdgePulse 0.26s ease-in-out infinite alternate;
+}
+
 @keyframes boostPulse {
   from {
     box-shadow: inset 0 0 45px rgba(56, 242, 255, 0.45);
   }
   to {
     box-shadow: inset 0 0 85px rgba(255, 255, 255, 0.72);
+  }
+}
+
+@keyframes boostEndingEdgePulse {
+  from {
+    opacity: 0.45;
+    box-shadow: inset 0 0 28px rgba(255, 168, 43, 0.28);
+  }
+  to {
+    opacity: 0.95;
+    box-shadow: inset 0 0 54px rgba(255, 110, 43, 0.55);
   }
 }
 
@@ -563,6 +585,33 @@ body {
   box-shadow: 0 0 14px #5efcff;
 }
 
+/* ブースト終了2秒前：既存の下部チャージパネル自体をアンバー点滅に切り替え（視界を塞がない） */
+.charge-container.boost-ending {
+  background: rgba(48, 24, 8, 0.88);
+  border-color: #ffb833;
+  animation: boostEndingPanelPulse 0.24s ease-in-out infinite alternate;
+}
+
+.charge-container.boost-ending .charge-title,
+.charge-container.boost-ending .charge-percent {
+  color: #ffd44d;
+  text-shadow: 0 0 10px rgba(255, 168, 43, 0.85);
+}
+
+.charge-container.boost-ending .charge-bar-fill {
+  background: linear-gradient(90deg, #ff6b2b, #ffc233, #ffffff);
+  box-shadow: 0 0 14px rgba(255, 168, 43, 0.85);
+}
+
+@keyframes boostEndingPanelPulse {
+  from {
+    box-shadow: 0 0 10px rgba(255, 152, 43, 0.45);
+  }
+  to {
+    box-shadow: 0 0 24px rgba(255, 200, 60, 0.92);
+  }
+}
+
 .charge-container.high-voltage.ready .charge-bar-fill {
   background: linear-gradient(90deg, #ff2e4c, #ff9f43, #ffffff);
   box-shadow: 0 0 18px #ff7b24;
@@ -597,6 +646,13 @@ body {
   border-color: #5efcff;
   background: linear-gradient(135deg, #0077ff, #00d4ff);
   box-shadow: 0 0 24px rgba(0, 212, 255, 0.8);
+}
+
+.boost-btn.boosting.boost-ending {
+  color: #fff6dc;
+  border-color: #ffd44d;
+  background: linear-gradient(135deg, #b84200, #ff8c1a);
+  box-shadow: 0 0 20px rgba(255, 160, 40, 0.78);
 }
 
 @keyframes readyPulse {

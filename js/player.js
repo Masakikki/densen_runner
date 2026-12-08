@@ -188,6 +188,7 @@ class PlayerRig {
       transparent: true,
       opacity: 0.75,
     });
+    this.auraOuterMat = outerMat;
     this.auraShell1 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.92, 1), outerMat);
     this.boostAuraGroup.add(this.auraShell1);
 
@@ -197,6 +198,7 @@ class PlayerRig {
       transparent: true,
       opacity: 0.55,
     });
+    this.auraInnerMat = innerMat;
     this.auraShell2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.68, 1), innerMat);
     this.boostAuraGroup.add(this.auraShell2);
   }
@@ -212,6 +214,8 @@ class PlayerRig {
     isOverheating,
     chargePercent,
     isBoosting,
+    isBoostEnding = false,
+    boostTimeLeft = 0,
   }) {
     this.group.position.set(x, y, 0);
 
@@ -257,9 +261,14 @@ class PlayerRig {
       const cell = this.batteryCells[i];
 
       if (isBoosting) {
-        cell.mat.color.setHex(
-          i % 2 === Math.floor(elapsed * 20) % 2 ? 0xffffff : 0x38f2ff
-        );
+        if (isBoostEnding) {
+          const warnBlinkOn = Math.floor(elapsed * (boostTimeLeft <= 1.0 ? 18 : 10)) % 2 === 0;
+          cell.mat.color.setHex(warnBlinkOn ? 0xffb833 : 0x3a2410);
+        } else {
+          cell.mat.color.setHex(
+            i % 2 === Math.floor(elapsed * 20) % 2 ? 0xffffff : 0x38f2ff
+          );
+        }
       } else if (isOverheating && Math.floor(elapsed * 18) % 2 === 0) {
         cell.mat.color.setHex(0xff1e38);
       } else if (chargePercent >= nextThreshold || isFull) {
@@ -284,10 +293,21 @@ class PlayerRig {
 
     // PointLight の代わりにアーマーの emissive とハロー枠で充電発光を表現
     if (isBoosting) {
-      this.batteryFullHaloMat.opacity = 0.85;
-      this.batteryFullHalo.scale.setScalar(1.08 + Math.sin(elapsed * 30) * 0.08);
-      this.darkArmorMat.emissive.setHex(0x1c6b88);
-      this.darkArmorMat.emissiveIntensity = 0.85;
+      if (isBoostEnding) {
+        const blinkFreq = boostTimeLeft <= 1.0 ? 20 : 11;
+        const blinkOn = Math.floor(elapsed * blinkFreq) % 2 === 0;
+        this.batteryFullHaloMat.color.setHex(0xffb833);
+        this.batteryFullHaloMat.opacity = blinkOn ? 0.85 : 0.15;
+        this.batteryFullHalo.scale.setScalar(1.06);
+        this.darkArmorMat.emissive.setHex(blinkOn ? 0x6b4510 : 0x1c6b88);
+        this.darkArmorMat.emissiveIntensity = blinkOn ? 0.8 : 0.4;
+      } else {
+        this.batteryFullHaloMat.color.setHex(0x5efcff);
+        this.batteryFullHaloMat.opacity = 0.85;
+        this.batteryFullHalo.scale.setScalar(1.08 + Math.sin(elapsed * 30) * 0.08);
+        this.darkArmorMat.emissive.setHex(0x1c6b88);
+        this.darkArmorMat.emissiveIntensity = 0.85;
+      }
     } else if (isFull) {
       this.batteryFullHaloMat.opacity = 0.35 + pulse * 0.55;
       this.batteryFullHalo.scale.setScalar(1.0 + pulse * 0.08);
@@ -306,8 +326,22 @@ class PlayerRig {
       this.darkArmorMat.emissiveIntensity = 0.28 + (chargePercent / 100) * 0.28;
     }
 
-    this.boostAuraGroup.visible = isBoosting;
-    if (isBoosting) {
+    if (isBoosting && isBoostEnding) {
+      const auraBlinkFreq = boostTimeLeft <= 1.0 ? 22 : 12;
+      const auraVisible = Math.floor(elapsed * auraBlinkFreq) % 2 === 0;
+      this.boostAuraGroup.visible = auraVisible;
+      this.auraOuterMat.color.setHex(0xffc247);
+      this.auraOuterMat.opacity = 0.58;
+      this.auraInnerMat.opacity = 0.35;
+    } else {
+      this.boostAuraGroup.visible = isBoosting;
+      if (isBoosting) {
+        this.auraOuterMat.color.setHex(0x4ef8ff);
+        this.auraOuterMat.opacity = 0.75;
+        this.auraInnerMat.opacity = 0.55;
+      }
+    }
+    if (this.boostAuraGroup.visible) {
       this.auraShell1.rotation.x += dt * 9.5;
       this.auraShell1.rotation.y += dt * 12.0;
       this.auraShell2.rotation.z -= dt * 14.0;

@@ -318,6 +318,28 @@ class SoundManager {
     noise.stop(now + 0.17);
   }
 
+  // サンダーブースト終了間近の軽快なカウントダウン予告音（耳で残り時間を把握）
+  playBoostEndingTick(isUrgent = false) {
+    this.init();
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+
+    const osc = this.ctx.createOscillator();
+    osc.type = 'triangle';
+    const freq = isUrgent ? 1046.5 : 784.0;
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.12, now + 0.055);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(isUrgent ? 0.14 : 0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.085);
+  }
+
   // 高圧電線オーバーヒート警告ビープ
   playOverheatBeep() {
     this.init();
