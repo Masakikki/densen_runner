@@ -1,0 +1,126 @@
+<style>
+*{box-sizing:border-box;margin:0}
+#wrap{position:relative;width:100%;padding:22px;border-radius:18px;font-family:sans-serif;color:#fff;
+ background:linear-gradient(180deg,#2b1055 0%,#7597de 55%,#ff9a5a 100%);overflow:hidden}
+h2{font-size:22px;margin-bottom:4px}p{font-size:13px;opacity:.9;margin-bottom:16px;line-height:1.6}
+.btns{display:flex;flex-direction:column;gap:10px}
+button{font-size:16px;font-weight:bold;padding:14px;border:none;border-radius:14px;cursor:pointer;
+ background:rgba(255,255,255,.92);color:#2b1055;text-align:left}
+button small{display:block;font-weight:normal;font-size:12px;opacity:.75;margin-top:2px}
+button.playing{background:#ffd166}
+#stop{background:rgba(0,0,0,.35);color:#fff;text-align:center}
+</style>
+<div id="wrap">
+<h2>⚡ 電線ランナー BGM試聴</h2>
+<p>夕暮れ→夜の街を滑走するイメージで3案。タップで再生、もう一度で切替。音量注意。</p>
+<div class="btns">
+<button data-p="0">A. サンセット・シンセウェーブ<small>Am–F–C–G / BPM132 / 夕焼けの疾走感、本命</small></button>
+<button data-p="1">B. ナイトシティ・エレクトロ<small>Am中心（Aと同調） / BPM140 / 700m以降の夜エリア向き、攻撃的</small></button>
+<button data-p="2">C. チップチューン疾走<small>矩形波アルペジオ / BPM150 / レトロで軽快</small></button>
+<button data-p="3">D. A→B 切替デモ<small>Aを4小節→小節頭でBへ差し替え、テンポ漸増</small></button>
+<button id="stop">■ 停止</button>
+</div></div>
+<script>
+"use strict";
+// ===== BGMパラメータ（移植時はCONFIGへ） =====
+const CONFIG={masterVolume:0.5};
+const NOTE=n=>440*Math.pow(2,(n-69)/12);
+// コード進行（MIDIルート）とアルペジオ型
+const PATTERNS=[
+ {bpm:132,bassWave:"sawtooth",arpWave:"square",arpVol:0.05,bassVol:0.16,hat:true,kick:true,
+  chords:[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],arp:[0,1,2,1,0,1,2,1,0,1,2,1,0,1,2,1],bass:[0,-1,0,-1,0,-1,12,-1,0,-1,0,-1,0,-1,7,-1]},
+ {bpm:140,bassWave:"sawtooth",arpWave:"sawtooth",arpVol:0.04,bassVol:0.18,hat:true,kick:true,
+  chords:[[57,60,64],[57,60,64],[53,57,60],[52,56,59]],arp:[0,2,1,2,0,2,1,2,0,2,1,2,0,2,1,2],bass:[0,0,-1,0,0,-1,0,0,0,0,-1,0,12,-1,10,-1]},
+ {bpm:150,bassWave:"square",arpWave:"square",arpVol:0.06,bassVol:0.1,hat:false,kick:false,
+  chords:[[60,64,67],[57,60,64],[53,57,60],[55,59,62]],arp:[0,1,2,1,2,1,0,1,0,1,2,1,2,1,0,1],bass:[0,-1,-1,0,-1,-1,0,-1,0,-1,-1,0,-1,7,-1,-1]},
+];
+class BgmPlayer{ // 独立クラス：そのままaudio.jsへ移植可能
+ constructor(){this.ctx=null;this.timer=null;this.playing=-1;this.chan=null;this.filter=null;}
+ _ensure(){if(!this.ctx){this.ctx=new(window.AudioContext||window.webkitAudioContext)();
+   this.master=this.ctx.createGain();this.master.gain.value=CONFIG.masterVolume;
+   this.filter=this.ctx.createBiquadFilter();this.filter.type="lowpass";this.filter.frequency.value=5200;
+   this.master.connect(this.filter).connect(this.ctx.destination);} 
+  if(this.ctx.state==="suspended")this.ctx.resume();}
+ _tone(freq,t,dur,wave,vol,dest){const o=this.ctx.createOscillator(),g=this.ctx.createGain();
+  o.type=wave;o.frequency.value=freq;
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(g).connect(dest||this.master);o.start(t);o.stop(t+dur+0.02);}
+ _kick(t){const o=this.ctx.createOscillator(),g=this.ctx.createGain();
+  o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+0.12);
+  g.gain.setValueAtTime(0.5,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.14);
+  o.connect(g).connect(this.master);o.start(t);o.stop(t+0.16);}
+ _hat(t,open){const len=open?0.12:0.04,buf=this.ctx.createBuffer(1,this.ctx.sampleRate*len,this.ctx.sampleRate);
+  const d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);
+  const src=this.ctx.createBufferSource();src.buffer=buf;
+  const hp=this.ctx.createBiquadFilter();hp.type="highpass";hp.frequency.value=7000;
+  const g=this.ctx.createGain();g.gain.value=open?0.1:0.07;
+  src.connect(hp).connect(g).connect(this.chan||this.master);src.start(t);}
+ play(idx,fadeIn=0){this._ensure();this.playing=idx;
+  const chan=this.ctx.createGain();chan.connect(this.master);this.chan=chan;
+  const now=this.ctx.currentTime;
+  if(fadeIn>0){ // 等パワークロスフェード（途中で音量が落ち込まない）
+   const curve=new Float32Array(32);
+   for(let i=0;i<32;i++)curve[i]=Math.sin(i/31*Math.PI/2);
+   chan.gain.setValueCurveAtTime(curve,now,fadeIn);}
+  const pat=PATTERNS[idx],stepDur=60/pat.bpm/4;let step=0,nextT=now+0.06;
+  const oldTimer=this.timer;
+  const tick=()=>{while(nextT<this.ctx.currentTime+0.18){
+    const bar=Math.floor(step/16)%pat.chords.length,s16=step%16,chord=pat.chords[bar];
+    // アルペジオ（1オクターブ上）
+    this._tone(NOTE(chord[pat.arp[s16]]+12),nextT,stepDur*0.95,pat.arpWave,pat.arpVol,chan);
+    // ベース
+    if(pat.bass[s16]>=0)this._tone(NOTE(chord[0]-12+pat.bass[s16]),nextT,stepDur*1.8,pat.bassWave,pat.bassVol,chan);
+    // パッド（小節頭）
+    if(s16===0)for(const n of chord)this._tone(NOTE(n),nextT,stepDur*16,"triangle",0.035,chan);
+    if(pat.kick&&s16%4===0){const c=this.chan;this.chan=chan;this._kick(nextT);this.chan=c;}
+    if(pat.hat&&s16%2===1){const c=this.chan;this.chan=chan;this._hat(nextT,s16===14);this.chan=c;}
+    step++;nextT+=stepDur;}};
+  tick();this.timer=setInterval(tick,40);}
+ transitionTo(idx,fadeSec=2.0){ // 滑らかな切替：同調＋2小節クロスフェード＋フィルター掃引
+  this._ensure();
+  const oldChan=this.chan,oldTimer=this.timer,now=this.ctx.currentTime;
+  // フィルターを一度閉じてから開く（夜への移行感）
+  this.filter.frequency.cancelScheduledValues(now);
+  this.filter.frequency.setValueAtTime(5200,now);
+  this.filter.frequency.exponentialRampToValueAtTime(2600,now+fadeSec*0.5);
+  this.filter.frequency.exponentialRampToValueAtTime(6500,now+fadeSec);
+  this.play(idx,fadeSec); // 新パターンをフェードイン
+  if(oldChan){oldChan.gain.cancelScheduledValues(now);
+   const curve=new Float32Array(32);
+   for(let i=0;i<32;i++)curve[i]=Math.cos(i/31*Math.PI/2);
+   oldChan.gain.setValueCurveAtTime(curve,now,fadeSec);}
+  if(oldTimer)setTimeout(()=>clearInterval(oldTimer),fadeSec*1000+200);}
+ playTransition(){ // A→B：1つの時計で小節頭に差し替え、テンポだけ滑らかに上げる
+  this.stop();this._ensure();this.playing=3;
+  const chan=this.ctx.createGain();chan.connect(this.master);this.chan=chan;
+  let step=0,nextT=this.ctx.currentTime+0.06;
+  const tick=()=>{while(nextT<this.ctx.currentTime+0.18){
+    const bar=Math.floor(step/16),s16=step%16;
+    const pat=bar<4?PATTERNS[0]:PATTERNS[1]; // 4小節目頭でBへ
+    // テンポ：3〜6小節で132→140へ漸増
+    const bpm=bar<3?132:bar>=6?140:132+(bar-3+s16/16)/3*8;
+    const stepDur=60/bpm/4;
+    const chord=pat.chords[bar%pat.chords.length];
+    this._tone(NOTE(chord[pat.arp[s16]]+12),nextT,stepDur*0.95,pat.arpWave,pat.arpVol,chan);
+    if(pat.bass[s16]>=0)this._tone(NOTE(chord[0]-12+pat.bass[s16]),nextT,stepDur*1.8,pat.bassWave,pat.bassVol,chan);
+    if(s16===0)for(const n of chord)this._tone(NOTE(n),nextT,stepDur*16,"triangle",0.035,chan);
+    if(pat.kick&&s16%4===0){const c=this.chan;this.chan=chan;this._kick(nextT);this.chan=c;}
+    if(pat.hat&&s16%2===1){const c=this.chan;this.chan=chan;this._hat(nextT,s16===14);this.chan=c;}
+    // 切替直前の小節だけハット連打フィルイン
+    if(bar===3&&s16>=12)this._hat(nextT,false);
+    step++;nextT+=stepDur;}};
+  tick();this.timer=setInterval(tick,40);}
+ stop(){if(this.timer)clearInterval(this.timer);this.timer=null;this.playing=-1;
+  document.querySelectorAll("button[data-p]").forEach(b=>b.classList.remove("playing"));}
+}
+const player=new BgmPlayer();
+let transTimer=null;
+document.querySelectorAll("button[data-p]").forEach(b=>{
+ b.addEventListener("click",()=>{const i=Number(b.dataset.p);
+  if(transTimer){clearTimeout(transTimer);transTimer=null;}
+  if(player.playing===i){player.stop();return;}
+  if(i===3){player.playTransition();}
+  else player.play(i);
+  document.querySelectorAll("button[data-p]").forEach(x=>x.classList.toggle("playing",x===b));});});
+document.getElementById("stop").addEventListener("click",()=>player.stop());
+</script>

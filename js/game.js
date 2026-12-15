@@ -462,6 +462,7 @@ class DensenRunnerGame {
     this.dom.hud.classList.remove('hidden');
 
     this.sound.playHookSnap(false);
+    this.sound.startBgm();
   }
 
   // --- プレイヤーアクション入力 ---
@@ -559,6 +560,7 @@ class DensenRunnerGame {
     this.dom.speedLines.classList.remove('ending');
     this.dom.speedLines.classList.add('active');
     this.sound.playThunderBoost();
+    this.sound.setBgmBoost(true);
     this._spawnPopup('⚡ THUNDER BOOST!! ⚡', 'boost');
 
     this.sparks.emit({
@@ -779,6 +781,7 @@ class DensenRunnerGame {
         this.boostTimer = 0;
         this.boostWarnCooldown = 0;
         this.dom.speedLines.classList.remove('active', 'ending');
+        this.sound.setBgmBoost(false);
       } else if (this.boostTimer <= GAME_CONFIG.charge.boostWarnTime) {
         // 終了2秒前警告：控えめな予告音を鳴らす（残り1秒未満はテンポアップ）
         this.boostWarnCooldown -= dt;
@@ -809,6 +812,7 @@ class DensenRunnerGame {
     ) {
       this.nightCityShown = true;
       this._showAreaBanner('NIGHT CITY');
+      this.sound.transitionBgmToNight();
     }
 
     const tierMultiplier =
@@ -1427,6 +1431,8 @@ class DensenRunnerGame {
     this.dom.hud.classList.add('hidden');
 
     this.shakeIntensity = 0.65;
+    this.sound.setBgmBoost(false);
+    this.sound.stopBgm(BGM_CONFIG.fadeOutSec);
     this.sound.playGameOver();
 
     this.sparks.emit({

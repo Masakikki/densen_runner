@@ -284,3 +284,73 @@ const THEME_CONFIG = {
     yellow: '#ffe033',
   },
 };
+
+/**
+ * ============================================================================
+ * BGM設定オブジェクト (BGM_CONFIG)
+ * ============================================================================
+ * Web Audio API ステップシーケンサー用のBPM・音量・フィルター・コード進行を管理します。
+ */
+const BGM_CONFIG = {
+  volume: 0.26,             // BGMマスター音量 (効果音 0.65 より控えめ)
+  fadeInSec: 0.22,          // 開始時のフェードイン秒数
+  fadeOutSec: 0.85,         // ゲームオーバー時のフェードアウト秒数
+  filterBaseFreq: 4800,     // 通常時のローパスフィルター周波数 (Hz)
+  filterBaseQ: 0.8,         // 通常時のフィルターQ値
+  filterBoostFreq: 9500,    // THUNDER BOOST 中のフィルター開度 (Hz)
+  filterBoostQ: 2.2,        // THUNDER BOOST 中のフィルターQ値
+  boostBpmBonus: 6,         // THUNDER BOOST 中のBPM加算
+  transitionBars: 3,        // 700m到達切替で 132→140 BPM へ漸増する小節数
+  scheduleAheadSec: 0.18,   // 先読みスケジュール時間 (秒)
+  tickIntervalMs: 40,       // シーケンサーティック間隔 (ms)
+
+  patterns: {
+    // パターンA：サンセット・シンセウェーブ (Am–F–C–G / BPM132)
+    sunset: {
+      bpm: 132,
+      bassWave: 'sawtooth',
+      arpWave: 'square',
+      padWave: 'triangle',
+      arpVol: 0.05,
+      bassVol: 0.16,
+      padVol: 0.035,
+      kickVol: 0.45,
+      hatClosedVol: 0.065,
+      hatOpenVol: 0.095,
+      hat: true,
+      kick: true,
+      chords: [
+        [57, 60, 64], // Am
+        [53, 57, 60], // F
+        [48, 52, 55], // C
+        [55, 59, 62], // G
+      ],
+      arp: [0, 1, 2, 1, 0, 1, 2, 1, 0, 1, 2, 1, 0, 1, 2, 1],
+      bass: [0, -1, 0, -1, 0, -1, 12, -1, 0, -1, 0, -1, 0, -1, 7, -1],
+    },
+
+    // パターンB：ナイトシティ・エレクトロ (Am–Am–F–E / BPM140 / Aと同調のAマイナー調)
+    nightCity: {
+      bpm: 140,
+      bassWave: 'sawtooth',
+      arpWave: 'sawtooth',
+      padWave: 'triangle',
+      arpVol: 0.045,
+      bassVol: 0.18,
+      padVol: 0.035,
+      kickVol: 0.48,
+      hatClosedVol: 0.07,
+      hatOpenVol: 0.10,
+      hat: true,
+      kick: true,
+      chords: [
+        [57, 60, 64], // Am
+        [57, 60, 64], // Am
+        [53, 57, 60], // F
+        [52, 56, 59], // E
+      ],
+      arp: [0, 2, 1, 2, 0, 2, 1, 2, 0, 2, 1, 2, 0, 2, 1, 2],
+      bass: [0, 0, -1, 0, 0, -1, 0, 0, 0, 0, -1, 0, 12, -1, 10, -1],
+    },
+  },
+};
