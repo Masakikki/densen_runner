@@ -383,7 +383,7 @@ class DensenRunnerGame {
 
     this.dom.shareXBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      this._shareToX();
+      this._shareResult();
     });
   }
 
@@ -1470,7 +1470,7 @@ class DensenRunnerGame {
     this.dom.gameoverOverlay.classList.remove('hidden');
   }
 
-  _shareToX() {
+  async _shareResult() {
     const finalDist = Math.floor(this.distance);
     const finalScore = Math.floor(this.score);
 
@@ -1481,8 +1481,6 @@ class DensenRunnerGame {
       `称号：【${this.earnedTitle}】\n\n` +
       `${this.earnedMessage}\n` +
       `#電線ランナー #ブラウザゲーム`;
-
-    let intentUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
 
     // 短縮リンクが設定されていれば優先使用し、未設定時はWeb公開URLを自動付与
     const customShortUrl = (GAME_CONFIG.share && GAME_CONFIG.share.shortUrl || '').trim();
@@ -1498,6 +1496,20 @@ class DensenRunnerGame {
       shareUrl = window.location.href.split('?')[0];
     }
 
+    const shareText = shareUrl ? `${text}\n${shareUrl}` : text;
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ text: shareText });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          return;
+        }
+      }
+    }
+
+    let intentUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
     if (shareUrl) {
       intentUrl += `&url=${encodeURIComponent(shareUrl)}`;
     }
